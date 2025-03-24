@@ -1,0 +1,105 @@
+@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@100&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Основной шрифт для заголовков */
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Raleway', sans-serif;
+  font-weight: 100; /* Используем тонкий стиль */
+}
+
+/* Основной шрифт для текста */
+body, p {
+  font-family: 'Montserrat', sans-serif;
+}
+
+/* Цветовые схемы */
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+}
+
+/* Пример стилизации для кнопок */
+button > svg {
+  stroke-width: 1; /* Сделать линии тонкими */
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+button:hover > svg {
+  transform: scale(1.1);
+  opacity: 1;
+}
+
+
+
+/* Пример стилизации выдвижного меню */
+.drawer {
+  background: white;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s ease;
+}
+
+.drawer-open {
+  transform: translateX(0);
+}
+
+.drawer-closed {
+  transform: translateX(100%);
+}
+
+/* Пример стилизации оверлея */
+.overlay {
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.text-lg {
+  font-size: 1.125rem; /* 18px */
+  font-weight: 600;
+}
+
+.text-sm {
+  font-size: 0.875rem; /* 14px */
+}
+
+.text-gray-500 {
+  color: #6b7280; /* Серый текст */
+}
+
+.text-red-500 {
+  color: #ef4444; /* Красный текст */
+}
+
+.scrollbar-none {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE и Edge */
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none; /* Chrome, Safari и Opera */
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
