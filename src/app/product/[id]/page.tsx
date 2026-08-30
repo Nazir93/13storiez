@@ -2,17 +2,11 @@ import ProductDetails from "@/components/Product/ProductDetail";
 import { apiUrl } from "@/lib/api";
 
 interface ProductPageProps {
-  params: Promise<{ id: string }> | { id: string };
-}
-
-async function resolveParams(
-  params: ProductPageProps["params"]
-): Promise<{ id: string }> {
-  return await Promise.resolve(params);
+  params: Promise<{ id: string }>;
 }
 
 const ProductPage = async ({ params }: ProductPageProps) => {
-  const { id } = await resolveParams(params);
+  const { id } = await params;
 
   if (!id) {
     return <div>Продукт не найден или ID отсутствует.</div>;

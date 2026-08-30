@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 
 interface ProductCardProps {
-  id: string; // Уникальный идентификатор товара
-  images: string[]; // Массив изображений
-  title: string; // Название продукта
-  price: string; // Цена продукта
-  colors?: string[]; // Доступные цвета
-  oldPrice?: string; // Старая цена, если есть
+  id: string;
+  images: string[];
+  title: string;
+  price: string;
+  colors?: string[];
+  oldPrice?: string;
+  isSale?: boolean;
 }
 
 const ProductCard: React.FC<ProductCardProps> = ({
@@ -20,6 +21,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
   price,
   oldPrice,
   colors = [],
+  isSale = false,
 }) => {
   const router = useRouter();
 
@@ -40,13 +42,19 @@ const ProductCard: React.FC<ProductCardProps> = ({
       {/* Изображение */}
       <div className="relative">
         <Image
-          src={images.length > 0 ? normalizeImagePath(images[0]) : '/images/placeholder.jpg'} // Нормализация путей
+          src={images.length > 0 ? normalizeImagePath(images[0]) : '/images/placeholder.jpg'}
           alt={title}
           width={500}
           height={300}
           className="w-full h-full object-cover"
-          priority // Предзагрузка изображения для оптимизации
+          priority
         />
+
+        {(isSale || (oldPrice && +oldPrice > +price)) && (
+          <span className="absolute top-2 left-2 bg-red-600 text-white text-xs px-2 py-1 rounded">
+            Sale
+          </span>
+        )}
 
         {/* Иконка закладки */}
         <button

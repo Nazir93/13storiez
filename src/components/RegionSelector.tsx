@@ -6,16 +6,14 @@ import { useState, useEffect } from 'react';
 
 const RegionSelector = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
   const [country, setCountry] = useState('Loading...');
-  const [language, setLanguage] = useState('EN');
 
   useEffect(() => {
-    // Fetching the user's country using their IP address
     const fetchCountry = async () => {
       try {
-        const response = await fetch('https://ipapi.co/json/'); // Replace with your API
+        const response = await fetch('https://ipapi.co/json/');
         const data = await response.json();
         setCountry(data.country_name || 'Unknown');
-      } catch (error) {
+      } catch {
         setCountry('Unknown');
       }
     };

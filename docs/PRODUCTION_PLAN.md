@@ -74,4 +74,4 @@
 - [x] Клиентские запросы идут на `/api/...`; SSR — через env
 - [x] `backend/node_modules` не в git
 - [x] README описывает запуск frontend + backend + env
-- [ ] Приложение собирается (`next build`) без критичных ошибок hooks
+- [x] Приложение собирается (`next build`) без критичных ошибок hooks
