@@ -30,21 +30,18 @@ const Catalog: React.FC<CatalogProps> = ({ selectedCategoryId, filters }) => {
       try {
         setLoading(true);
 
-        let url = selectedCategoryId
-          ? `/api/products?categoryId=${selectedCategoryId}`
-          : "/api/products";
-
-        const filterParams = new URLSearchParams(
+        const query = new URLSearchParams(
           Object.fromEntries(
             Object.entries(filters).filter(([, value]) => value)
           )
-        ).toString();
+        );
 
-        if (filterParams) {
-          url += `&${filterParams}`;
+        if (selectedCategoryId) {
+          query.set("category", String(selectedCategoryId));
         }
 
-        console.log("URL для загрузки продуктов:", url);
+        const qs = query.toString();
+        const url = qs ? `/api/products?${qs}` : "/api/products";
 
         const response = await fetch(url);
 

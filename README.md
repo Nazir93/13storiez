@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ARSHAEVY / 13storiez
 
-## Getting Started
+Интернет-магазин на **Next.js 15** (витрина) + **Express / PostgreSQL** (API).
 
-First, run the development server:
+Подробный план продакшен-фиксов: [`docs/PRODUCTION_PLAN.md`](docs/PRODUCTION_PLAN.md).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Структура
+
+```
+/
+├── src/                 # Next.js frontend
+├── backend/             # Express API
+│   ├── src/
+│   └── sql/001_init.sql # схема БД
+├── docs/PRODUCTION_PLAN.md
+└── .env.example
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Требования
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Node.js 20+
+- PostgreSQL 14+
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Быстрый старт
 
-## Learn More
+### 1. База данных
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+createdb arshaevy
+psql -d arshaevy -f backend/sql/001_init.sql
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 2. Backend
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+cd backend
+cp .env.example .env   # задайте JWT_SECRET и PG_*
+npm install
+npm run dev            # http://localhost:5000
+```
 
-## Deploy on Vercel
+Проверка: `GET http://localhost:5000/api/health`
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 3. Frontend
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+cp .env.example .env.local
+npm install
+npm run dev            # http://localhost:3000
+```
+
+Запросы `/api/*` проксируются на Express через `next.config.ts` (`API_INTERNAL_URL`).
+
+## Auth
+
+| Метод | Путь | Описание |
+|-------|------|----------|
+| POST | `/api/auth/register` | Регистрация → JWT |
+| POST | `/api/auth/login` | Вход → JWT |
+| GET | `/api/auth/protected` | Проверка JWT |
+
+Мутации каталога (`POST/PUT/DELETE /api/products`, `POST /api/stylist-ideas`) требуют заголовок `Authorization: Bearer <token>`.
+
+## Переменные окружения
+
+См. `.env.example` и `backend/.env.example`.

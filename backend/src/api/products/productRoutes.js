@@ -1,25 +1,26 @@
-import express from 'express';
-import pool from '../../config/db.js'; // Подключение к базе данных
+import express from "express";
+import pool from "../../config/db.js";
+import { protectRoute } from "../../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Middleware для обработки ошибок
-const handleErrors = (error, res, customMessage = 'Ошибка сервера') => {
+const handleErrors = (error, res, customMessage = "Ошибка сервера") => {
   console.error(customMessage, error);
   res.status(500).json({ message: customMessage });
 };
 
-// Получение всех продуктов
-router.get('/', async (req, res) => {
+// List products (public)
+router.get("/", async (req, res) => {
   try {
-    const { category, size, color, price } = req.query;
+    const { category, categoryId, size, color, price } = req.query;
+    const categoryFilter = category || categoryId;
 
-    let query = 'SELECT * FROM products WHERE is_visible = TRUE';
+    let query = "SELECT * FROM products WHERE is_visible = TRUE";
     const params = [];
 
-    if (category) {
+    if (categoryFilter) {
       query += ` AND category = $${params.length + 1}`;
-      params.push(category);
+      params.push(categoryFilter);
     }
     if (size) {
       query += ` AND $${params.length + 1} = ANY(sizes)`;
@@ -30,7 +31,7 @@ router.get('/', async (req, res) => {
       params.push(color);
     }
     if (price) {
-      const [minPrice, maxPrice] = price.split('-');
+      const [minPrice, maxPrice] = String(price).split("-");
       query += ` AND price BETWEEN $${params.length + 1} AND $${params.length + 2}`;
       params.push(minPrice, maxPrice);
     }
@@ -38,12 +39,12 @@ router.get('/', async (req, res) => {
     const result = await pool.query(query, params);
     res.json(result.rows);
   } catch (error) {
-    handleErrors(error, res, 'Ошибка получения продуктов');
+    handleErrors(error, res, "Ошибка получения продуктов");
   }
 });
 
-// Получение продукта по ID
-router.get('/:id', async (req, res) => {
+// Product by ID (public)
+router.get("/:id", async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -71,17 +72,17 @@ router.get('/:id', async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Продукт не найден' });
+      return res.status(404).json({ message: "Продукт не найден" });
     }
 
     res.json(result.rows[0]);
   } catch (error) {
-    handleErrors(error, res, 'Ошибка получения продукта');
+    handleErrors(error, res, "Ошибка получения продукта");
   }
 });
 
-// Создание нового продукта
-router.post('/', async (req, res) => {
+// Create product (auth required)
+router.post("/", protectRoute, async (req, res) => {
   try {
     const {
       title,
@@ -95,19 +96,21 @@ router.post('/', async (req, res) => {
       sku,
       modelParameters,
       temperatureRange,
+      category,
     } = req.body;
 
-    // Валидация
     if (!title || !price || !description) {
-      return res.status(400).json({ message: 'Поля title, price и description обязательны' });
+      return res
+        .status(400)
+        .json({ message: "Поля title, price и description обязательны" });
     }
 
     const result = await pool.query(
       `
       INSERT INTO products 
-      (title, price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range) 
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) 
-      RETURNING *
+      (title, price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range, category) 
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) 
+      RETURNING id, title, price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range, category
       `,
       [
         title,
@@ -121,17 +124,18 @@ router.post('/', async (req, res) => {
         sku,
         modelParameters,
         temperatureRange,
+        category || null,
       ]
     );
 
     res.status(201).json(result.rows[0]);
   } catch (error) {
-    handleErrors(error, res, 'Ошибка создания продукта');
+    handleErrors(error, res, "Ошибка создания продукта");
   }
 });
 
-// Обновление продукта по ID
-router.put('/:id', async (req, res) => {
+// Update product (auth required)
+router.put("/:id", protectRoute, async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -146,11 +150,13 @@ router.put('/:id', async (req, res) => {
       sku,
       modelParameters,
       temperatureRange,
+      category,
     } = req.body;
 
-    // Валидация
     if (!title || !price || !description) {
-      return res.status(400).json({ message: 'Поля title, price и description обязательны' });
+      return res
+        .status(400)
+        .json({ message: "Поля title, price и description обязательны" });
     }
 
     const result = await pool.query(
@@ -158,9 +164,9 @@ router.put('/:id', async (req, res) => {
       UPDATE products 
       SET title = $1, price = $2, description = $3, colors = $4, sizes = $5, 
           images = $6, videos = $7, is_visible = $8, sku = $9, 
-          model_parameters = $10, temperature_range = $11, updated_at = NOW() 
-      WHERE id = $12 
-      RETURNING *
+          model_parameters = $10, temperature_range = $11, category = COALESCE($12, category), updated_at = NOW() 
+      WHERE id = $13 
+      RETURNING id, title, price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range, category
       `,
       [
         title,
@@ -174,34 +180,38 @@ router.put('/:id', async (req, res) => {
         sku,
         modelParameters,
         temperatureRange,
+        category ?? null,
         id,
       ]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Продукт не найден' });
+      return res.status(404).json({ message: "Продукт не найден" });
     }
 
     res.json(result.rows[0]);
   } catch (error) {
-    handleErrors(error, res, 'Ошибка обновления продукта');
+    handleErrors(error, res, "Ошибка обновления продукта");
   }
 });
 
-// Удаление продукта по ID
-router.delete('/:id', async (req, res) => {
+// Delete product (auth required)
+router.delete("/:id", protectRoute, async (req, res) => {
   try {
     const { id } = req.params;
 
-    const result = await pool.query('DELETE FROM products WHERE id = $1 RETURNING *', [id]);
+    const result = await pool.query(
+      "DELETE FROM products WHERE id = $1 RETURNING id, title",
+      [id]
+    );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Продукт не найден' });
+      return res.status(404).json({ message: "Продукт не найден" });
     }
 
-    res.json({ message: 'Продукт успешно удалён', product: result.rows[0] });
+    res.json({ message: "Продукт успешно удалён", product: result.rows[0] });
   } catch (error) {
-    handleErrors(error, res, 'Ошибка удаления продукта');
+    handleErrors(error, res, "Ошибка удаления продукта");
   }
 });
 
