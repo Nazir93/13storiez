@@ -4,6 +4,7 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useWishlist } from "@/lib/wishlist";
+import { normalizeMediaUrl } from "@/lib/media";
 
 interface ProductCardProps {
   id: string;
@@ -27,36 +28,25 @@ const ProductCard: React.FC<ProductCardProps> = ({
   const router = useRouter();
   const { has, toggle } = useWishlist();
   const inWishlist = has(id);
-
-  const handleCardClick = () => {
-    router.push(`/product/${String(id)}`);
-  };
-
-  const normalizeImagePath = (path: string) => {
-    return path.startsWith("/") ? path : `/${path}`;
-  };
+  const primaryImage = normalizeMediaUrl(images?.[0]);
 
   return (
     <div
       className="bg-white overflow-hidden cursor-pointer shadow-md rounded-lg"
-      onClick={handleCardClick}
+      onClick={() => router.push(`/product/${id}`)}
       onKeyDown={(e) => {
-        if (e.key === "Enter") handleCardClick();
+        if (e.key === "Enter") router.push(`/product/${id}`);
       }}
       role="link"
       tabIndex={0}
     >
-      <div className="relative">
+      <div className="relative aspect-[3/4] bg-gray-50">
         <Image
-          src={
-            images.length > 0
-              ? normalizeImagePath(images[0])
-              : "/images/placeholder.jpg"
-          }
+          src={primaryImage}
           alt={title}
-          width={500}
-          height={300}
-          className="w-full h-full object-cover"
+          fill
+          className="object-cover"
+          sizes="(max-width:768px) 50vw, 25vw"
         />
 
         {(isSale || (oldPrice && +oldPrice > +price)) && (
@@ -77,7 +67,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
               id,
               title,
               price,
-              image: images[0],
+              image: primaryImage,
             });
           }}
         >
@@ -87,8 +77,6 @@ const ProductCard: React.FC<ProductCardProps> = ({
             fill={inWishlist ? "currentColor" : "none"}
             stroke="currentColor"
             strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
             className={`w-5 h-5 ${inWishlist ? "text-black" : ""}`}
           >
             <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
@@ -98,7 +86,6 @@ const ProductCard: React.FC<ProductCardProps> = ({
 
       <div className="p-4">
         <h3 className="text-sm font-medium text-gray-800 truncate">{title}</h3>
-
         <div className="flex items-center space-x-2 mt-1">
           <p className="text-sm text-gray-900 font-bold">{price}</p>
           {oldPrice && +oldPrice > +price && (
@@ -110,7 +97,6 @@ const ProductCard: React.FC<ProductCardProps> = ({
             </>
           )}
         </div>
-
         {colors.length > 0 ? (
           <div className="flex items-center space-x-2 mt-2">
             {colors.map((color, index) => (

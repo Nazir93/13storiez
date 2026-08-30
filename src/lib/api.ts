@@ -9,11 +9,21 @@ export function getApiBaseUrl(): string {
     return "";
   }
 
-  return (
+  const url =
     process.env.API_INTERNAL_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:5000"
-  );
+    "";
+
+  if (!url) {
+    if (process.env.NODE_ENV === "production") {
+      console.warn(
+        "[api] API_INTERNAL_URL is not set; SSR API calls will fail"
+      );
+    }
+    return "http://localhost:5000";
+  }
+
+  return url;
 }
 
 export function apiUrl(path: string): string {

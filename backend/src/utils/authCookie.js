@@ -1,11 +1,23 @@
+/**
+ * Cookie helpers for JWT auth.
+ * COOKIE_SECURE=false explicitly disables Secure even when NODE_ENV=production
+ * (needed for local Docker over HTTP).
+ */
 export const AUTH_COOKIE_NAME = "auth_token";
 
 export function getAuthCookieOptions() {
-  const isProd = process.env.NODE_ENV === "production";
+  const secureEnv = process.env.COOKIE_SECURE;
+  const secure =
+    secureEnv === "true"
+      ? true
+      : secureEnv === "false"
+        ? false
+        : process.env.NODE_ENV === "production";
+
   return {
     httpOnly: true,
-    secure: isProd || process.env.COOKIE_SECURE === "true",
-    sameSite: isProd ? "lax" : "lax",
+    secure,
+    sameSite: "lax",
     path: "/",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };

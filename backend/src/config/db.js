@@ -12,12 +12,8 @@ const pool = new Pool({
   password: process.env.PG_PASSWORD,
   port: Number(process.env.PG_PORT) || 5432,
   ssl: process.env.PG_SSL === "true" ? { rejectUnauthorized: false } : false,
-});
-
-pool.on("connect", (client) => {
-  client
-    .query("SET search_path TO shop")
-    .catch((err) => console.error("Ошибка установки схемы shop:", err));
+  // Set search_path before any query is issued on a new connection
+  options: "-c search_path=shop",
 });
 
 pool.on("error", (err) => {

@@ -1,56 +1,60 @@
-'use client';
+"use client";
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { apiFetch, ApiError } from "@/lib/api";
+import { normalizeMediaUrl } from "@/lib/media";
 
 interface CompleteLookItem {
   id: number;
-  images: string[]; // Массив изображений
+  images: string[];
   title: string;
-  price: string;
+  price: string | number;
   colors: string[];
 }
 
 interface CompleteLookProps {
-  productId: number; // ID основного продукта
+  productId: number;
 }
 
 const CompleteLook: React.FC<CompleteLookProps> = ({ productId }) => {
   const [items, setItems] = useState<CompleteLookItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchCompleteLook = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`/api/products/${productId}/complete-look`);
-        if (!response.ok) {
-          throw new Error("Не удалось загрузить данные для Complete Look");
-        }
-        const data: CompleteLookItem[] = await response.json();
-        setItems(data);
+        setError(null);
+        const data = await apiFetch<CompleteLookItem[]>(
+          `/api/products/${productId}/complete-look`,
+          { signal: controller.signal }
+        );
+        setItems(Array.isArray(data) ? data : []);
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        if (err instanceof ApiError && err.status === 404) {
+          setItems([]);
+          return;
+        }
         setError("Ошибка загрузки данных");
-        console.error(err);
       } finally {
         setLoading(false);
       }
     };
 
     fetchCompleteLook();
+    return () => controller.abort();
   }, [productId]);
 
-  if (loading) {
-    return <p>Загрузка...</p>;
-  }
-
-  if (error) {
-    return <p className="text-red-500">{error}</p>;
-  }
-
-  if (!items || items.length === 0) {
-    return <p className="text-gray-500">Нет связанных товаров.</p>;
+  if (loading) return <p className="text-sm text-gray-500">Загрузка...</p>;
+  if (error) return <p className="text-sm text-red-500">{error}</p>;
+  if (!items.length) {
+    return <p className="text-sm text-gray-500">Нет связанных товаров.</p>;
   }
 
   return (
@@ -58,12 +62,13 @@ const CompleteLook: React.FC<CompleteLookProps> = ({ productId }) => {
       <h2 className="text-lg font-semibold mb-4 text-black">Весь образ на фото</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {items.map((item) => (
-          <div
+          <Link
             key={item.id}
-            className="bg-white shadow rounded-lg overflow-hidden text-center"
+            href={`/product/${item.id}`}
+            className="bg-white shadow rounded-lg overflow-hidden text-center block"
           >
             <Image
-              src={item.images[0]?.startsWith("/") ? item.images[0] : `/${item.images[0]}`}
+              src={normalizeMediaUrl(item.images?.[0])}
               alt={item.title}
               width={250}
               height={300}
@@ -71,18 +76,20 @@ const CompleteLook: React.FC<CompleteLookProps> = ({ productId }) => {
             />
             <div className="p-4">
               <h3 className="text-sm font-medium text-gray-900">{item.title}</h3>
-              <p className="text-sm font-bold text-gray-900 mt-1">{item.price}</p>
+              <p className="text-sm font-bold text-gray-900 mt-1">
+                {String(item.price)}
+              </p>
               <div className="flex justify-center mt-2 space-x-2">
-                {item.colors.map((color, index) => (
+                {(item.colors || []).map((color, index) => (
                   <span
-                    key={index}
+                    key={`${color}-${index}`}
                     className="w-4 h-4 rounded-full border border-gray-300"
                     style={{ backgroundColor: color }}
-                  ></span>
+                  />
                 ))}
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </div>

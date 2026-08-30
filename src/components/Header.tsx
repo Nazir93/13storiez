@@ -16,15 +16,22 @@ import { useCart } from "@/lib/cart";
 import { useWishlist } from "@/lib/wishlist";
 import { useAuth } from "@/lib/auth";
 
-const Header = () => {
+type HeaderProps = {
+  /** solid = white bar (catalog/auth). hero = transparent over media. */
+  variant?: "hero" | "solid";
+};
+
+const Header = ({ variant = "hero" }: HeaderProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(variant === "solid");
   const router = useRouter();
   const pathname = usePathname();
   const { count: cartCount } = useCart();
   const { count: wishlistCount } = useWishlist();
   const { user } = useAuth();
+
+  const solid = variant === "solid" || isScrolled;
 
   const handleNavigation = (path: string) => {
     router.push(path);
@@ -39,20 +46,25 @@ const Header = () => {
   ];
 
   useEffect(() => {
+    if (variant === "solid") {
+      setIsScrolled(true);
+      return;
+    }
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
+    handleScroll();
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [variant]);
 
   const iconClass = `${
-    isScrolled ? "text-black" : "text-white"
+    solid ? "text-black" : "text-white"
   } transition-colors relative`;
 
   return (
     <>
       <header
         className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 ${
-          isScrolled ? "bg-white shadow-lg" : "bg-transparent"
+          solid ? "bg-white shadow-sm border-b border-gray-200" : "bg-transparent"
         }`}
       >
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
@@ -68,7 +80,7 @@ const Header = () => {
 
             <nav
               className={`hidden md:flex items-center gap-6 ${
-                isScrolled ? "text-black" : "text-white"
+                solid ? "text-black" : "text-white"
               }`}
             >
               {navItems.map((item) => (
@@ -78,7 +90,7 @@ const Header = () => {
                   onClick={() => handleNavigation(item.path)}
                   className={`relative pb-2 text-xs ${
                     pathname === item.path
-                      ? isScrolled
+                      ? solid
                         ? "border-b-2 border-black"
                         : "border-b-2 border-white"
                       : "border-b-2 border-transparent"
@@ -96,7 +108,7 @@ const Header = () => {
             aria-label="ARSHAEVY home"
           >
             <Image
-              src={isScrolled ? "/logo-dark.png" : "/logo.png"}
+              src={solid ? "/logo-dark.png" : "/logo.png"}
               alt="ARSHAEVY"
               width={90}
               height={90}

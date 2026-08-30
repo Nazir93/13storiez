@@ -1,127 +1,120 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Image from 'next/image';
+import React, { useState } from "react";
+import Image from "next/image";
+import { normalizeMediaUrl } from "@/lib/media";
 
 interface ProductGalleryProps {
   images: string[];
   videos?: string[];
 }
 
-const ProductGallery: React.FC<ProductGalleryProps> = ({ images, videos = [] }) => {
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
+const ProductGallery: React.FC<ProductGalleryProps> = ({
+  images,
+  videos = [],
+}) => {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
 
-  const sanitizedImages = images.map((image) =>
-    image.startsWith('/') ? image : `/${image.replace(/^\{|\}$/g, '')}`
-  );
+  const sanitizedImages = (images || [])
+    .map((image) => normalizeMediaUrl(String(image).replace(/^\{|\}$/g, "")))
+    .filter(Boolean);
 
-  const allMedia = [...sanitizedImages, ...videos];
+  const sanitizedVideos = (videos || [])
+    .map((video) => normalizeMediaUrl(video))
+    .filter((v) => v !== "/images/placeholder.jpg" || videos.includes(v));
+
+  const allMedia =
+    sanitizedImages.length || sanitizedVideos.length
+      ? [...sanitizedImages, ...sanitizedVideos]
+      : ["/images/placeholder.jpg"];
 
   const openModal = (index: number) => {
     setCurrentIndex(index);
     setIsModalOpen(true);
   };
 
-  const closeModal = () => {
-    setIsModalOpen(false);
-  };
-
-  const nextMedia = () => {
-    setCurrentIndex((prevIndex) => (prevIndex + 1) % allMedia.length);
-  };
-
-  const prevMedia = () => {
-    setCurrentIndex((prevIndex) => (prevIndex - 1 + allMedia.length) % allMedia.length);
-  };
-
   return (
     <div>
-      <div className="grid gap-4 grid-cols-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        {allMedia.map((media, index) => (
-          <div key={index} className="relative">
-            {media.endsWith('.mp4') ? (
-              <video
-                controls
-                className="w-full h-full object-cover cursor-pointer"
-                onClick={(e) => {
-                  e.stopPropagation(); // Избегаем конфликтов с модальным окном
-                  openModal(index);
-                }}
-                onPlay={(e) => {
-                  const currentVideo = e.target as HTMLVideoElement;
-                  const allVideos = document.querySelectorAll('video');
-                  allVideos.forEach((video) => {
-                    if (video !== currentVideo) {
-                      video.pause(); // Останавливаем другие видео
-                    }
-                  });
-                }}
-              >
-                <source src={media} type="video/mp4" />
-                Your browser does not support the video tag.
-              </video>
-            ) : (
-              <Image
-                src={media}
-                alt={`Media ${index}`}
-                width={500}
-                height={300}
-                className="w-full h-full object-cover cursor-pointer"
-                onClick={() => openModal(index)}
-                onError={() => {
-                  console.error(`Ошибка загрузки изображения: ${media}`);
-                }}
-              />
-            )}
-          </div>
-        ))}
+      <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        {allMedia.map((media, index) => {
+          const isVideo = /\.(mp4|webm|ogg)(\?|$)/i.test(media);
+          return (
+            <button
+              type="button"
+              key={`${media}-${index}`}
+              className="relative aspect-[3/4] bg-gray-50 overflow-hidden"
+              onClick={() => openModal(index)}
+            >
+              {isVideo ? (
+                <video
+                  src={media}
+                  className="w-full h-full object-cover"
+                  muted
+                />
+              ) : (
+                <Image
+                  src={media}
+                  alt={`Media ${index + 1}`}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width:768px) 50vw, 25vw"
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black bg-opacity-90 flex items-center justify-center">
-          <button
-            className="absolute top-4 right-4 text-white text-2xl"
-            onClick={closeModal}
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setIsModalOpen(false)}
+        >
+          <div
+            className="relative max-w-4xl w-full"
+            onClick={(e) => e.stopPropagation()}
           >
-            ✕
-          </button>
-          <button
-            className="absolute left-4 text-white text-2xl"
-            onClick={prevMedia}
-          >
-            ←
-          </button>
-
-          {allMedia[currentIndex].endsWith('.mp4') ? (
-            <video
-              controls
-              autoPlay
-              className="max-w-full max-h-full object-contain"
-              onPause={(e) => {
-                const currentVideo = e.target as HTMLVideoElement;
-                currentVideo.currentTime = 0; // Сбрасываем видео при паузе
-              }}
-            >
-              <source src={allMedia[currentIndex]} type="video/mp4" />
-              Your browser does not support the video tag.
-            </video>
-          ) : (
-            <Image
-              src={allMedia[currentIndex]}
-              alt={`Fullscreen Media ${currentIndex}`}
-              width={1000}
-              height={600}
-              className="max-w-full max-h-full object-contain"
-            />
-          )}
-
-          <button
-            className="absolute right-4 text-white text-2xl"
-            onClick={nextMedia}
-          >
-            →
-          </button>
+            {/\.(mp4|webm|ogg)(\?|$)/i.test(allMedia[currentIndex]) ? (
+              <video
+                src={allMedia[currentIndex]}
+                controls
+                autoPlay
+                className="w-full max-h-[80vh]"
+              />
+            ) : (
+              <Image
+                src={allMedia[currentIndex]}
+                alt="Preview"
+                width={1200}
+                height={1600}
+                className="w-full h-auto max-h-[80vh] object-contain"
+              />
+            )}
+            <div className="flex justify-between mt-4 text-white">
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentIndex(
+                    (currentIndex - 1 + allMedia.length) % allMedia.length
+                  )
+                }
+              >
+                Назад
+              </button>
+              <button type="button" onClick={() => setIsModalOpen(false)}>
+                Закрыть
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentIndex((currentIndex + 1) % allMedia.length)
+                }
+              >
+                Далее
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

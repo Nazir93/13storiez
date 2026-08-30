@@ -11,25 +11,25 @@ const categories = [
     title: "Постельное белье",
     subtitle: "РЕКОМЕНДАЦИЯ",
     image: "/images/1.jpg",
-    link: "/categories/bed-linen",
+    link: "/catalog",
   },
   {
     title: "Одежда для дома",
     subtitle: "РЕКОМЕНДАЦИЯ",
     image: "/images/2.jpg",
-    link: "/categories/home-wear",
+    link: "/catalog",
   },
   {
     title: "Предметы интерьера",
     subtitle: "РЕКОМЕНДАЦИЯ",
     image: "/images/3.jpg",
-    link: "/categories/interior-items",
+    link: "/catalog",
   },
   {
     title: "Полотенца и халаты",
     subtitle: "РЕКОМЕНДАЦИЯ",
     image: "/images/4.jpg",
-    link: "/categories/towels-robes",
+    link: "/catalog",
   },
 ];
 
@@ -69,9 +69,9 @@ const CategorySlider = () => {
                 <Image
                   src={category.image}
                   alt={category.title}
-                  layout="fill" // Занимает весь размер родителя
-                  objectFit="cover" // Подгоняет изображение под размеры
-                  className="transition-transform duration-500 group-hover:scale-105"
+                  fill
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  sizes="40vw"
                 />
                 {/* Текст поверх изображения */}
                 <div className="absolute inset-0 flex flex-col justify-end items-start p-6 bg-gradient-to-t from-black/70 to-transparent">

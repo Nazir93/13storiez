@@ -47,11 +47,15 @@ Auth login/register, dashboard redirect, API URL, JWT на write API, hooks, cat
 | 4.4 | Логи без PII/токенов | ✅ |
 | 4.5 | Скрипт бэкапа Postgres | ✅ |
 
-## Следующие шаги (после MVP)
+## Аудит после фаз 1–4 (исправлено)
 
-- Checkout / платежи
-- Серверная корзина для авторизованных
-- Refresh-токены / session rotation
-- E2E (Playwright)
-- Observability (OpenTelemetry)
-- CDN / image optimization pipeline
+- Cookie `Secure` уважает `COOKIE_SECURE=false` (Docker HTTP)
+- `search_path=shop` через connection `options` (без race)
+- Миграция `002` soft-fail без pg_trgm
+- Меню категорий из БД / slug-ключи; фильтры → `size|color|price`
+- Empty filters/complete-look/stylist → 200 + `[]`/`{}`
+- Header `variant=solid` вместо битого `Headerr`
+- Chrome layout для cart/wishlist/dashboard/product
+- Нормализация media URL; убран axios
+- Health вне rate limit; DB connect до listen
+- Docker entrypoint с migrate

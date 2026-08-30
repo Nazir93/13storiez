@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY . .
+RUN chmod +x docker-entrypoint.sh
 ENV NODE_ENV=production
 EXPOSE 5000
-CMD ["node", "src/server.js"]
+ENTRYPOINT ["./docker-entrypoint.sh"]

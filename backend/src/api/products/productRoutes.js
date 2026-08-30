@@ -29,12 +29,32 @@ const PRODUCT_PUBLIC_COLUMNS = `
   category
 `;
 
+function orderByClause(sort) {
+  switch (sort) {
+    case "price-asc":
+      return "price ASC NULLS LAST, created_at DESC";
+    case "price-desc":
+      return "price DESC NULLS LAST, created_at DESC";
+    default:
+      return "created_at DESC";
+  }
+}
+
 router.get(
   "/",
   validate(productListQuerySchema, "query"),
   asyncHandler(async (req, res) => {
-    const { category, categoryId, size, color, price, q, limit, offset } =
-      req.query;
+    const {
+      category,
+      categoryId,
+      size,
+      color,
+      price,
+      q,
+      sort,
+      limit,
+      offset,
+    } = req.query;
     const categoryFilter = category ?? categoryId;
 
     const conditions = ["is_visible = TRUE"];
@@ -67,17 +87,24 @@ router.get(
     }
 
     const where = conditions.join(" AND ");
-    params.push(limit, offset);
+    const orderBy = orderByClause(sort);
 
+    const countResult = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM products WHERE ${where}`,
+      params
+    );
+    const total = countResult.rows[0]?.total ?? 0;
+
+    const listParams = [...params, limit, offset];
     const result = await pool.query(
       `
       SELECT ${PRODUCT_PUBLIC_COLUMNS}
       FROM products
       WHERE ${where}
-      ORDER BY created_at DESC
-      LIMIT $${params.length - 1} OFFSET $${params.length}
+      ORDER BY ${orderBy}
+      LIMIT $${listParams.length - 1} OFFSET $${listParams.length}
       `,
-      params
+      listParams
     );
 
     res.json({
@@ -85,6 +112,7 @@ router.get(
       limit,
       offset,
       count: result.rows.length,
+      total,
     });
   })
 );
@@ -104,7 +132,7 @@ router.get(
       `
       SELECT ${PRODUCT_PUBLIC_COLUMNS}
       FROM products
-      WHERE id = $1
+      WHERE id = $1 AND is_visible = TRUE
       `,
       [id]
     );
@@ -128,6 +156,7 @@ router.post(
     const {
       title,
       price,
+      oldPrice,
       description,
       colors,
       sizes,
@@ -143,13 +172,14 @@ router.post(
     const result = await pool.query(
       `
       INSERT INTO products
-      (title, price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range, category)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      (title, price, old_price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range, category)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING ${PRODUCT_PUBLIC_COLUMNS}
       `,
       [
         title,
         price,
+        oldPrice ?? null,
         description,
         colors,
         sizes,
@@ -183,6 +213,7 @@ router.put(
     const {
       title,
       price,
+      oldPrice,
       description,
       colors,
       sizes,
@@ -198,16 +229,17 @@ router.put(
     const result = await pool.query(
       `
       UPDATE products
-      SET title = $1, price = $2, description = $3, colors = $4, sizes = $5,
-          images = $6, videos = $7, is_visible = $8, sku = $9,
-          model_parameters = $10, temperature_range = $11,
-          category = COALESCE($12, category), updated_at = NOW()
-      WHERE id = $13
+      SET title = $1, price = $2, old_price = $3, description = $4, colors = $5, sizes = $6,
+          images = $7, videos = $8, is_visible = $9, sku = $10,
+          model_parameters = $11, temperature_range = $12,
+          category = COALESCE($13, category), updated_at = NOW()
+      WHERE id = $14
       RETURNING ${PRODUCT_PUBLIC_COLUMNS}
       `,
       [
         title,
         price,
+        oldPrice ?? null,
         description,
         colors,
         sizes,

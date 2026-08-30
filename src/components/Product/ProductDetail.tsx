@@ -5,7 +5,8 @@ import ProductGallery from "@/components/Product/ProductGallery";
 import ProductInfo from "@/components/Product/ProductInfo";
 import CompleteLook from "@/components/Product/CompleteLook";
 import StylistIdeas from "@/components/Product/StylistIdeas";
-import { apiUrl } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
+import { normalizeMediaUrl } from "@/lib/media";
 
 interface StylistIdeaItem {
   id: number;
@@ -18,9 +19,9 @@ interface StylistIdeaItem {
 interface ProductData {
   id: number;
   title: string;
-  price: string;
-  old_price?: string | null;
-  oldPrice?: string | null;
+  price: string | number;
+  old_price?: string | number | null;
+  oldPrice?: string | number | null;
   description: string;
   colors: string[];
   sizes: string[];
@@ -46,9 +47,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ productData }) => {
   const [ideasError, setIdeasError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!productData?.id) {
-      return;
-    }
+    if (!productData?.id) return;
 
     const controller = new AbortController();
 
@@ -56,47 +55,43 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ productData }) => {
       setIdeasLoading(true);
       setIdeasError(null);
       try {
-        const res = await fetch(
-          apiUrl(`/api/stylist-ideas/${productData.id}/ideas`),
+        const data = await apiFetch<StylistIdeaItem[]>(
+          `/api/stylist-ideas/${productData.id}/ideas`,
           { signal: controller.signal }
         );
-        if (!res.ok) {
-          if (res.status === 404) {
-            setStylistIdeas([]);
-            return;
-          }
-          throw new Error(`Ошибка HTTP: ${res.status}`);
-        }
-        const data = await res.json();
-        setStylistIdeas(data);
+        setStylistIdeas(Array.isArray(data) ? data : []);
       } catch (error: unknown) {
-        if (error instanceof Error && error.name === "AbortError") {
+        if (error instanceof Error && error.name === "AbortError") return;
+        if (error instanceof ApiError && error.status === 404) {
+          setStylistIdeas([]);
           return;
         }
-        if (error instanceof Error) {
-          setIdeasError(error.message);
-        } else {
-          setIdeasError("Неизвестная ошибка");
-        }
+        setIdeasError(
+          error instanceof Error ? error.message : "Неизвестная ошибка"
+        );
       } finally {
         setIdeasLoading(false);
       }
     };
 
     fetchStylistIdeas();
-
     return () => controller.abort();
   }, [productData?.id]);
 
   if (!productData) {
     return (
-      <div className="text-center text-red-500">
+      <div className="text-center text-red-500 p-8">
         Данные о продукте недоступны.
       </div>
     );
   }
 
-  const oldPrice = productData.old_price ?? productData.oldPrice ?? undefined;
+  const oldPriceRaw = productData.old_price ?? productData.oldPrice;
+  const oldPrice =
+    oldPriceRaw != null && oldPriceRaw !== ""
+      ? String(oldPriceRaw)
+      : undefined;
+  const image = normalizeMediaUrl(productData.images?.[0]);
 
   return (
     <div className="bg-white">
@@ -111,8 +106,8 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ productData }) => {
           <ProductInfo
             id={productData.id}
             title={productData.title}
-            price={productData.price}
-            oldPrice={oldPrice ?? undefined}
+            price={String(productData.price)}
+            oldPrice={oldPrice}
             colors={productData.colors || []}
             sizes={productData.sizes || []}
             description={productData.description}
@@ -120,17 +115,23 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ productData }) => {
             modelParameters={productData.modelParameters || "Не указаны"}
             temperatureRange={productData.temperatureRange || "Не указан"}
             reviews={productData.reviews || []}
-            image={productData.images?.[0]}
+            image={image}
           />
         </div>
       </div>
 
-      <div className="mt-12 px-6">
+      <div className="mt-12 px-6 pb-12">
         <h2 className="text-xl font-semibold mb-6">Идеи образа от стилиста</h2>
         <CompleteLook productId={productData.id} />
 
-        {ideasLoading && <p>Загрузка идей от стилистов...</p>}
-        {ideasError && <p className="text-red-500">Ошибка: {ideasError}</p>}
+        {ideasLoading && (
+          <p className="text-sm text-gray-500 mt-4">
+            Загрузка идей от стилистов...
+          </p>
+        )}
+        {ideasError && (
+          <p className="text-red-500 mt-4">Ошибка: {ideasError}</p>
+        )}
         {!ideasLoading &&
           !ideasError &&
           stylistIdeas &&
