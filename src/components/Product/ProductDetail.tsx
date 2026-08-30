@@ -109,6 +109,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ productData }) => {
         </div>
         <div className="w-full md:w-1/2">
           <ProductInfo
+            id={productData.id}
             title={productData.title}
             price={productData.price}
             oldPrice={oldPrice ?? undefined}
@@ -119,6 +120,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ productData }) => {
             modelParameters={productData.modelParameters || "Не указаны"}
             temperatureRange={productData.temperatureRange || "Не указан"}
             reviews={productData.reviews || []}
+            image={productData.images?.[0]}
           />
         </div>
       </div>

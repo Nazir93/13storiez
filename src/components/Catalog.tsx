@@ -1,14 +1,15 @@
-'use client';
+"use client";
 
 import React, { useEffect, useState } from "react";
 import ProductCard from "./ProductCard";
-import Loader from "./Loader"; // Ваш компонент Loader
+import Loader from "./Loader";
+import { apiFetch, unwrapList } from "@/lib/api";
 
-// Интерфейс для продукта
 interface Product {
   id: number;
   title: string;
   price: string;
+  oldPrice?: string;
   images: string[];
   videos: string[];
   colors: string[];
@@ -16,19 +17,22 @@ interface Product {
 }
 
 interface CatalogProps {
-  selectedCategoryId: number | null; // ID выбранной категории
-  filters: Record<string, string>; // Фильтры
+  selectedCategoryId: number | null;
+  filters: Record<string, string>;
 }
 
 const Catalog: React.FC<CatalogProps> = ({ selectedCategoryId, filters }) => {
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchProducts = async () => {
       try {
         setLoading(true);
+        setError(null);
 
         const query = new URLSearchParams(
           Object.fromEntries(
@@ -41,17 +45,13 @@ const Catalog: React.FC<CatalogProps> = ({ selectedCategoryId, filters }) => {
         }
 
         const qs = query.toString();
-        const url = qs ? `/api/products?${qs}` : "/api/products";
+        const path = qs ? `/api/products?${qs}` : "/api/products";
 
-        const response = await fetch(url);
+        const data = await apiFetch<Product[] | { items: Product[] }>(path, {
+          signal: controller.signal,
+        });
 
-        if (!response.ok) {
-          throw new Error("Ошибка при загрузке данных");
-        }
-
-        const data: Product[] = await response.json();
-
-        const sanitizedData = data.map((product) => ({
+        const list = unwrapList(data).map((product) => ({
           ...product,
           images: product.images || [],
           videos: product.videos || [],
@@ -59,9 +59,9 @@ const Catalog: React.FC<CatalogProps> = ({ selectedCategoryId, filters }) => {
           sizes: product.sizes || [],
         }));
 
-        setProducts(sanitizedData);
-      } catch (error) {
-        console.error("Ошибка загрузки данных каталога:", error);
+        setProducts(list);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
         setError("Не удалось загрузить данные. Попробуйте позже.");
       } finally {
         setLoading(false);
@@ -69,18 +69,17 @@ const Catalog: React.FC<CatalogProps> = ({ selectedCategoryId, filters }) => {
     };
 
     fetchProducts();
+    return () => controller.abort();
   }, [selectedCategoryId, filters]);
 
-  if (loading) {
-    return <Loader />; // Отображение Loader
-  }
-
-  if (error) {
-    return <p className="text-center text-red-500">{error}</p>;
-  }
-
+  if (loading) return <Loader />;
+  if (error) return <p className="text-center text-red-500">{error}</p>;
   if (products.length === 0) {
-    return <p className="text-center text-gray-500">Нет товаров, соответствующих вашему запросу.</p>;
+    return (
+      <p className="text-center text-gray-500">
+        Нет товаров, соответствующих вашему запросу.
+      </p>
+    );
   }
 
   return (
@@ -90,7 +89,8 @@ const Catalog: React.FC<CatalogProps> = ({ selectedCategoryId, filters }) => {
           key={product.id}
           id={String(product.id)}
           title={product.title}
-          price={product.price}
+          price={String(product.price)}
+          oldPrice={product.oldPrice ? String(product.oldPrice) : undefined}
           images={product.images}
           colors={product.colors}
         />

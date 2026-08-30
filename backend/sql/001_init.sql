@@ -1,6 +1,4 @@
--- Initial schema for schema "shop"
--- Run: psql -U $PG_USER -d $PG_DATABASE -f backend/sql/001_init.sql
-
+-- 001: core shop schema
 CREATE SCHEMA IF NOT EXISTS shop;
 SET search_path TO shop;
 
@@ -57,3 +55,4 @@ CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
 CREATE INDEX IF NOT EXISTS idx_products_visible ON products(is_visible);
 CREATE INDEX IF NOT EXISTS idx_filters_category ON filters(category_id);
 CREATE INDEX IF NOT EXISTS idx_stylist_ideas_product ON stylist_ideas(product_id);
+CREATE INDEX IF NOT EXISTS idx_complete_look_main ON complete_look(main_product_id);

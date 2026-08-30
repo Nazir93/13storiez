@@ -3,35 +3,30 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 import { protectRoute } from "../middleware/authMiddleware.js";
+import { validate } from "../middleware/validate.js";
+import { authRateLimiter } from "../middleware/rateLimit.js";
+import {
+  loginSchema,
+  registerSchema,
+} from "../validators/authValidators.js";
+import { asyncHandler, AppError } from "../utils/errors.js";
+import {
+  setAuthCookie,
+  clearAuthCookie,
+} from "../utils/authCookie.js";
+import { logger } from "../utils/logger.js";
 
 const router = express.Router();
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
 
 function requireJwtSecret() {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    throw new Error("JWT_SECRET is not configured");
+    throw new AppError("JWT_SECRET is not configured", {
+      status: 500,
+      code: "CONFIG_ERROR",
+    });
   }
   return secret;
-}
-
-function normalizeEmail(email) {
-  return String(email).trim().toLowerCase();
-}
-
-function validateCredentials(email, password) {
-  if (!email || !password) {
-    return "Email и пароль обязательны!";
-  }
-  if (!EMAIL_RE.test(email)) {
-    return "Некорректный формат email!";
-  }
-  if (String(password).length < MIN_PASSWORD_LENGTH) {
-    return `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов!`;
-  }
-  return null;
 }
 
 function signToken(user) {
@@ -42,28 +37,29 @@ function signToken(user) {
   );
 }
 
-router.post("/register", async (req, res) => {
-  const email = normalizeEmail(req.body.email || "");
-  const { password } = req.body;
+function publicUser(user) {
+  return { id: user.id, email: user.email };
+}
 
-  const validationError = validateCredentials(email, password);
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
+router.post(
+  "/register",
+  authRateLimiter,
+  validate(registerSchema),
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
 
-  try {
     const userCheck = await pool.query(
       "SELECT id FROM users WHERE email = $1",
       [email]
     );
     if (userCheck.rows.length > 0) {
-      return res
-        .status(400)
-        .json({ error: "Пользователь с таким email уже существует!" });
+      throw new AppError("Пользователь с таким email уже существует", {
+        status: 409,
+        code: "EMAIL_TAKEN",
+      });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
+    const hashedPassword = await bcrypt.hash(password, 12);
     const result = await pool.query(
       "INSERT INTO users (email, password) VALUES ($1, $2) RETURNING id, email",
       [email, hashedPassword]
@@ -71,58 +67,92 @@ router.post("/register", async (req, res) => {
 
     const user = result.rows[0];
     const token = signToken(user);
+    setAuthCookie(res, token);
+
+    logger.info("user_registered", {
+      requestId: req.requestId,
+      userId: user.id,
+    });
 
     res.status(201).json({
-      message: "Пользователь успешно зарегистрирован!",
-      token,
-      user: { id: user.id, email: user.email },
+      message: "Пользователь успешно зарегистрирован",
+      user: publicUser(user),
     });
-  } catch (error) {
-    console.error("Ошибка при регистрации:", error);
-    res.status(500).json({ error: "Ошибка сервера. Попробуйте позже." });
-  }
-});
+  })
+);
 
-router.post("/login", async (req, res) => {
-  const email = normalizeEmail(req.body.email || "");
-  const { password } = req.body;
+router.post(
+  "/login",
+  authRateLimiter,
+  validate(loginSchema),
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
 
-  if (!email || !password) {
-    return res.status(400).json({ error: "Email и пароль обязательны!" });
-  }
-
-  try {
     const result = await pool.query(
       "SELECT id, email, password FROM users WHERE email = $1",
       [email]
     );
     const user = result.rows[0];
 
+    // Constant-ish failure message to avoid user enumeration
+    const invalid = () =>
+      new AppError("Неверный email или пароль", {
+        status: 401,
+        code: "INVALID_CREDENTIALS",
+      });
+
     if (!user) {
-      return res.status(401).json({ error: "Неверный email или пароль!" });
+      // Mitigate timing oracle without relying on an invalid hash string
+      await bcrypt.hash(password, 10);
+      throw invalid();
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(401).json({ error: "Неверный email или пароль!" });
+      throw invalid();
     }
 
     const token = signToken(user);
+    setAuthCookie(res, token);
+
+    logger.info("user_login", {
+      requestId: req.requestId,
+      userId: user.id,
+    });
 
     res.status(200).json({
-      message: "Успешный вход!",
-      token,
-      user: { id: user.id, email: user.email },
+      message: "Успешный вход",
+      user: publicUser(user),
     });
-  } catch (error) {
-    console.error("Ошибка при входе:", error);
-    res.status(500).json({ error: "Ошибка сервера. Попробуйте позже." });
-  }
+  })
+);
+
+router.post("/logout", (_req, res) => {
+  clearAuthCookie(res);
+  res.status(200).json({ message: "Вы вышли из аккаунта" });
 });
+
+router.get(
+  "/me",
+  protectRoute,
+  asyncHandler(async (req, res) => {
+    const result = await pool.query(
+      "SELECT id, email, created_at AS \"createdAt\" FROM users WHERE id = $1",
+      [req.user.id]
+    );
+    if (result.rows.length === 0) {
+      throw new AppError("Пользователь не найден", {
+        status: 404,
+        code: "USER_NOT_FOUND",
+      });
+    }
+    res.status(200).json({ user: result.rows[0] });
+  })
+);
 
 router.get("/protected", protectRoute, (req, res) => {
   res.status(200).json({
-    message: "Вы успешно получили доступ к защищённому маршруту!",
+    message: "Доступ разрешён",
     user: req.user,
   });
 });

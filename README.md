@@ -1,66 +1,60 @@
 # ARSHAEVY / 13storiez
 
-Интернет-магазин на **Next.js 15** (витрина) + **Express / PostgreSQL** (API).
+Интернет-магазин: **Next.js 15** (витрина) + **Express / PostgreSQL** (API).
 
-Подробный план продакшен-фиксов: [`docs/PRODUCTION_PLAN.md`](docs/PRODUCTION_PLAN.md).
+План продакшен-фиксов: [`docs/PRODUCTION_PLAN.md`](docs/PRODUCTION_PLAN.md).
 
-## Структура
+## Быстрый старт (локально)
 
-```
-/
-├── src/                 # Next.js frontend
-├── backend/             # Express API
-│   ├── src/
-│   └── sql/001_init.sql # схема БД
-├── docs/PRODUCTION_PLAN.md
-└── .env.example
-```
-
-## Требования
-
-- Node.js 20+
-- PostgreSQL 14+
-
-## Быстрый старт
-
-### 1. База данных
+### 1. База
 
 ```bash
 createdb arshaevy
-psql -d arshaevy -f backend/sql/001_init.sql
+cd backend && cp .env.example .env
+npm install
+npm run migrate
 ```
 
-### 2. Backend
+### 2. API
 
 ```bash
 cd backend
-cp .env.example .env   # задайте JWT_SECRET и PG_*
-npm install
-npm run dev            # http://localhost:5000
+npm run dev   # http://localhost:5000  — GET /api/health
 ```
-
-Проверка: `GET http://localhost:5000/api/health`
 
 ### 3. Frontend
 
 ```bash
 cp .env.example .env.local
 npm install
-npm run dev            # http://localhost:3000
+npm run dev   # http://localhost:3000
 ```
 
-Запросы `/api/*` проксируются на Express через `next.config.ts` (`API_INTERNAL_URL`).
+`/api/*` проксируется на Express (`API_INTERNAL_URL`).
+
+## Docker Compose
+
+```bash
+export JWT_SECRET="$(openssl rand -hex 32)"
+docker compose up --build
+```
+
+Сервисы: `web:3000`, `api:5000`, `db:5432`. Миграции применяются при старте API.
 
 ## Auth
 
 | Метод | Путь | Описание |
 |-------|------|----------|
-| POST | `/api/auth/register` | Регистрация → JWT |
-| POST | `/api/auth/login` | Вход → JWT |
-| GET | `/api/auth/protected` | Проверка JWT |
+| POST | `/api/auth/register` | Регистрация, HttpOnly cookie |
+| POST | `/api/auth/login` | Вход, HttpOnly cookie |
+| POST | `/api/auth/logout` | Сброс cookie |
+| GET | `/api/auth/me` | Текущий пользователь |
 
-Мутации каталога (`POST/PUT/DELETE /api/products`, `POST /api/stylist-ideas`) требуют заголовок `Authorization: Bearer <token>`.
+Мутации каталога требуют cookie или `Authorization: Bearer`.
 
-## Переменные окружения
+## Полезное
 
-См. `.env.example` и `backend/.env.example`.
+- Корзина / избранное: `/cart`, `/wishlist` (localStorage)
+- Поиск: `GET /api/products?q=...`
+- Бэкап БД: `backend/scripts/backup-db.sh`
+- CI: `.github/workflows/ci.yml`

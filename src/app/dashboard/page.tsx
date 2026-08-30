@@ -1,53 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { apiUrl } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import Link from "next/link";
 
 const LOGIN_PATH = "/user/login";
 
 const Dashboard = () => {
   const router = useRouter();
-  const [status, setStatus] = useState<"checking" | "ok" | "error">(
-    "checking"
-  );
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const { user, loading, logout } = useAuth();
 
   useEffect(() => {
-    const checkAuth = async () => {
-      const token = localStorage.getItem("authToken");
+    if (!loading && !user) {
+      router.replace(LOGIN_PATH);
+    }
+  }, [loading, user, router]);
 
-      if (!token) {
-        router.replace(LOGIN_PATH);
-        return;
-      }
-
-      try {
-        const response = await fetch(apiUrl("/api/auth/protected"), {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("Неверный токен");
-        }
-
-        const data = await response.json();
-        setUserEmail(data.user?.email ?? null);
-        setStatus("ok");
-      } catch {
-        localStorage.removeItem("authToken");
-        setStatus("error");
-        router.replace(LOGIN_PATH);
-      }
-    };
-
-    checkAuth();
-  }, [router]);
-
-  if (status !== "ok") {
+  if (loading || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <p>Проверка авторизации...</p>
@@ -58,17 +28,32 @@ const Dashboard = () => {
   return (
     <div className="mx-auto max-w-2xl p-8">
       <h1 className="text-2xl font-semibold">Личный кабинет</h1>
-      {userEmail && (
-        <p className="mt-2 text-gray-600">Вы вошли как {userEmail}</p>
-      )}
-      <p className="mt-4 text-gray-700">
-        Здесь будет отображаться информация для авторизованных пользователей.
-      </p>
+      <p className="mt-2 text-gray-600">Вы вошли как {user.email}</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link
+          href="/cart"
+          className="rounded bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200"
+        >
+          Корзина
+        </Link>
+        <Link
+          href="/wishlist"
+          className="rounded bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200"
+        >
+          Избранное
+        </Link>
+        <Link
+          href="/catalog"
+          className="rounded bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200"
+        >
+          Каталог
+        </Link>
+      </div>
       <button
         type="button"
-        className="mt-6 rounded bg-gray-900 px-4 py-2 text-white"
-        onClick={() => {
-          localStorage.removeItem("authToken");
+        className="mt-8 rounded bg-gray-900 px-4 py-2 text-white"
+        onClick={async () => {
+          await logout();
           router.push(LOGIN_PATH);
         }}
       >

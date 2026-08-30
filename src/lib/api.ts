@@ -1,6 +1,6 @@
 /**
- * API URL helpers.
- * Browser: relative `/api/...` via Next.js rewrites.
+ * API URL helpers + authenticated fetch.
+ * Browser: relative `/api/...` via Next.js rewrites (cookies included).
  * Server (SSR/RSC): absolute URL from env.
  */
 
@@ -16,9 +16,71 @@ export function getApiBaseUrl(): string {
   );
 }
 
-/** Build a full API path, e.g. apiUrl('/api/products/1') */
 export function apiUrl(path: string): string {
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  const base = getApiBaseUrl();
-  return `${base}${normalized}`;
+  return `${getApiBaseUrl()}${normalized}`;
+}
+
+export type ApiErrorBody = {
+  error?: string;
+  code?: string;
+  details?: unknown;
+  requestId?: string;
+};
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  details?: unknown;
+  requestId?: string;
+
+  constructor(
+    message: string,
+    opts: { status: number; code?: string; details?: unknown; requestId?: string }
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = opts.status;
+    this.code = opts.code;
+    this.details = opts.details;
+    this.requestId = opts.requestId;
+  }
+}
+
+export async function apiFetch<T = unknown>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const headers = new Headers(init.headers || {});
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(apiUrl(path), {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+
+  const contentType = response.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
+  const payload = isJson ? await response.json() : null;
+
+  if (!response.ok) {
+    const body = (payload || {}) as ApiErrorBody;
+    throw new ApiError(body.error || `HTTP ${response.status}`, {
+      status: response.status,
+      code: body.code,
+      details: body.details,
+      requestId: body.requestId,
+    });
+  }
+
+  return payload as T;
+}
+
+/** Normalize list endpoints that may return `{ items }` or a bare array. */
+export function unwrapList<T>(data: T[] | { items: T[] }): T[] {
+  if (Array.isArray(data)) return data;
+  return data?.items ?? [];
 }
