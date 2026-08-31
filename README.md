@@ -52,9 +52,21 @@ docker compose up --build
 
 Мутации каталога требуют cookie или `Authorization: Bearer`.
 
+## Заказы
+
+| Метод | Путь | Описание |
+|-------|------|----------|
+| POST | `/api/orders` | Создать заказ (цены пересчитываются на сервере) |
+| GET | `/api/orders/me` | Мои заказы (auth) |
+| GET | `/api/orders/:publicId?email=` | Просмотр заказа по UUID + email |
+
+UI: `/cart` → `/checkout` → `/order/[publicId]`.
+
 ## Полезное
 
 - Корзина / избранное: `/cart`, `/wishlist` (localStorage)
 - Поиск: `GET /api/products?q=...`
+- Seed: `cd backend && npm run seed`
+- Smoke: `cd backend && npm run smoke`
 - Бэкап БД: `backend/scripts/backup-db.sh`
 - CI: `.github/workflows/ci.yml`

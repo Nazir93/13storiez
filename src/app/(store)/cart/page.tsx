@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useCart } from "@/lib/cart";
+import { useCart, formatRub } from "@/lib/cart";
+import { normalizeMediaUrl } from "@/lib/media";
 
 export default function CartPage() {
-  const { items, updateQuantity, removeItem, clear, count } = useCart();
+  const { items, updateQuantity, removeItem, clear, count, subtotal } =
+    useCart();
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-16">
@@ -28,7 +30,7 @@ export default function CartPage() {
               >
                 <div className="relative w-20 h-24 bg-gray-100 shrink-0 overflow-hidden">
                   <Image
-                    src={item.image || "/images/placeholder.jpg"}
+                    src={normalizeMediaUrl(item.image)}
                     alt={item.title}
                     fill
                     className="object-cover"
@@ -82,22 +84,23 @@ export default function CartPage() {
             ))}
           </ul>
 
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={clear}
-              className="rounded border px-4 py-2 text-sm"
-            >
-              Очистить
-            </button>
-            <button
-              type="button"
-              disabled
-              className="rounded bg-gray-900 px-4 py-2 text-sm text-white opacity-60"
-              title="Оформление заказа появится позже"
-            >
-              Оформить заказ (скоро)
-            </button>
+          <div className="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <p className="text-lg font-semibold">Итого: {formatRub(subtotal)}</p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={clear}
+                className="rounded border px-4 py-2 text-sm"
+              >
+                Очистить
+              </button>
+              <Link
+                href="/checkout"
+                className="rounded bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-800"
+              >
+                Оформить заказ
+              </Link>
+            </div>
           </div>
         </>
       )}

@@ -1,5 +1,6 @@
 -- 001: core shop schema
 CREATE SCHEMA IF NOT EXISTS shop;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 SET search_path TO shop;
 
 CREATE TABLE IF NOT EXISTS users (

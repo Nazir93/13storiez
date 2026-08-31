@@ -10,6 +10,7 @@ import menuRoutes from "./routes/menuRoutes.js";
 import filterRoutes from "./routes/filterRoutes.js";
 import pool from "./config/db.js";
 import stylistIdeaRoutes from "./routes/stylistIdeaRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
 import { requestId } from "./middleware/requestId.js";
 import { apiRateLimiter } from "./middleware/rateLimit.js";
 import { AppError } from "./utils/errors.js";
@@ -100,6 +101,7 @@ app.use("/api/products", completeLookRoutes);
 app.use("/api/menu", menuRoutes);
 app.use("/api/filters", filterRoutes);
 app.use("/api/stylist-ideas", stylistIdeaRoutes);
+app.use("/api/orders", orderRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

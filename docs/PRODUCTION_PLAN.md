@@ -1,6 +1,6 @@
 # План исправлений для продакшена — 13storiez / arshaevy
 
-Статус: **фазы 1–4 реализованы в ветке** `cursor/production-hardening-fdea`.
+Статус: **фазы 1–5 реализованы в ветке** `cursor/production-hardening-fdea`.
 
 ## Цель
 
@@ -59,3 +59,24 @@ Auth login/register, dashboard redirect, API URL, JWT на write API, hooks, cat
 - Нормализация media URL; убран axios
 - Health вне rate limit; DB connect до listen
 - Docker entrypoint с migrate
+
+---
+
+## Фаза 5 — Checkout / заказы — ✅
+
+| # | Задача | Статус |
+|---|--------|--------|
+| 5.1 | SQL `orders` + `order_items`, UUID `public_id` | ✅ |
+| 5.2 | `POST /api/orders` с серверным пересчётом цен | ✅ |
+| 5.3 | `GET /api/orders/:publicId?email=` + `GET /api/orders/me` | ✅ |
+| 5.4 | Checkout UI + страница подтверждения | ✅ |
+| 5.5 | Seed каталога + smoke script | ✅ |
+
+## Дальше
+
+- Онлайн-оплата (провайдер)
+- Серверная корзина для авторизованных
+- Refresh-токены / session rotation
+- E2E (Playwright)
+- Observability (OpenTelemetry)
+- CDN / image pipeline

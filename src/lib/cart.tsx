@@ -22,11 +22,29 @@ export type CartItem = {
 type CartContextValue = {
   items: CartItem[];
   count: number;
+  subtotal: number;
   addItem: (item: Omit<CartItem, "quantity"> & { quantity?: number }) => void;
   removeItem: (id: string, size?: string) => void;
   updateQuantity: (id: string, quantity: number, size?: string) => void;
   clear: () => void;
 };
+
+/** Parse prices like "12 900 ₽", "12900", "12900.50". */
+export function parsePrice(value: string | number | null | undefined): number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (!value) return 0;
+  const normalized = String(value).replace(/[^\d.,]/g, "").replace(",", ".");
+  const n = Number.parseFloat(normalized);
+  return Number.isFinite(n) ? n : 0;
+}
+
+export function formatRub(amount: number): string {
+  return new Intl.NumberFormat("ru-RU", {
+    style: "currency",
+    currency: "RUB",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
 
 const STORAGE_KEY = "arshaevy_cart_v1";
 
@@ -128,10 +146,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clear = useCallback(() => persist([]), [persist]);
 
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = items.reduce(
+    (sum, item) => sum + parsePrice(item.price) * item.quantity,
+    0
+  );
 
   return (
     <CartContext.Provider
-      value={{ items, count, addItem, removeItem, updateQuantity, clear }}
+      value={{
+        items,
+        count,
+        subtotal,
+        addItem,
+        removeItem,
+        updateQuantity,
+        clear,
+      }}
     >
       {children}
     </CartContext.Provider>
