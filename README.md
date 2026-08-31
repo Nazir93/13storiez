@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ARSHAEVY / 13storiez
 
-## Getting Started
+Интернет-магазин: **Next.js 15** (витрина) + **Express / PostgreSQL** (API).
 
-First, run the development server:
+План продакшен-фиксов: [`docs/PRODUCTION_PLAN.md`](docs/PRODUCTION_PLAN.md).
+
+## Быстрый старт (локально)
+
+### 1. База
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+createdb arshaevy
+cd backend && cp .env.example .env
+npm install
+npm run migrate
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. API
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd backend
+npm run dev   # http://localhost:5000  — GET /api/health
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 3. Frontend
 
-## Learn More
+```bash
+cp .env.example .env.local
+npm install
+npm run dev   # http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+`/api/*` проксируется на Express (`API_INTERNAL_URL`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Docker Compose
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+export JWT_SECRET="$(openssl rand -hex 32)"
+docker compose up --build
+```
 
-## Deploy on Vercel
+Сервисы: `web:3000`, `api:5000`, `db:5432`. Миграции применяются при старте API.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Auth
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Метод | Путь | Описание |
+|-------|------|----------|
+| POST | `/api/auth/register` | Регистрация, HttpOnly cookie |
+| POST | `/api/auth/login` | Вход, HttpOnly cookie |
+| POST | `/api/auth/logout` | Сброс cookie |
+| GET | `/api/auth/me` | Текущий пользователь |
+
+Мутации каталога требуют cookie или `Authorization: Bearer`.
+
+## Заказы
+
+| Метод | Путь | Описание |
+|-------|------|----------|
+| POST | `/api/orders` | Создать заказ (цены пересчитываются на сервере) |
+| GET | `/api/orders/me` | Мои заказы (auth) |
+| GET | `/api/orders/:publicId?email=` | Просмотр заказа по UUID + email |
+
+UI: `/cart` → `/checkout` → `/order/[publicId]`.
+
+## Полезное
+
+- Корзина / избранное: `/cart`, `/wishlist` (localStorage)
+- Поиск: `GET /api/products?q=...`
+- Seed: `cd backend && npm run seed`
+- Smoke: `cd backend && npm run smoke`
+- Бэкап БД: `backend/scripts/backup-db.sh`
+- CI: `.github/workflows/ci.yml`

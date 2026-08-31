@@ -1,13 +1,15 @@
-// routes/stylistIdeaRoutes.js
-import express from 'express';
-import { getStylistIdeas, createIdea } from '../controllers/stylistIdeaController.js';
+import express from "express";
+import {
+  getStylistIdeas,
+  createIdea,
+} from "../controllers/stylistIdeaController.js";
+import { protectRoute } from "../middleware/authMiddleware.js";
+import { validate } from "../middleware/validate.js";
+import { stylistIdeaCreateSchema } from "../validators/productValidators.js";
 
 const router = express.Router();
 
-// Получить идеи для конкретного товара (GET /api/stylist-ideas/:id/ideas)
-router.get('/:id/ideas', getStylistIdeas);
-
-// Создать новую идею (POST /api/stylist-ideas)
-router.post('/', createIdea);
+router.get("/:id/ideas", getStylistIdeas);
+router.post("/", protectRoute, validate(stylistIdeaCreateSchema), createIdea);
 
 export default router;

@@ -1,34 +1,61 @@
-// routes/menuRoutes.js
-import express from 'express';
+import express from "express";
+import pool from "../config/db.js";
+import { asyncHandler } from "../utils/errors.js";
 
 const router = express.Router();
 
-// Пример данных меню
-const menuData = {
+const FALLBACK_MENU = {
   mainMenu: [
-    { id: 1, label: "New Year 2025", type: "category" },
-    { id: 2, label: "Подарки", type: "subcategory" },
-    { id: 3, label: "Новинки", type: "subcategory" },
-    { id: 4, label: "Скоро в продаже", type: "subcategory" },
-    { id: 5, label: "SALE", type: "category" },
-    { id: 6, label: "Одежда", type: "subcategory" },
-    { id: 7, label: "Обувь", type: "subcategory" },
-    { id: 8, label: "Сумки и аксессуары", type: "subcategory" },
-    { id: 9, label: "Home", type: "subcategory" },
-    { id: 10, label: "Подборки", type: "subcategory" },
-    { id: 11, label: "Капсула GI", type: "subcategory" },
+    { id: "new", label: "Новинки", type: "category", category: "new" },
+    { id: "sale", label: "SALE", type: "category", category: "sale" },
+    { id: "clothing", label: "Одежда", type: "category", category: "clothing" },
+    { id: "shoes", label: "Обувь", type: "category", category: "shoes" },
+    {
+      id: "accessories",
+      label: "Сумки и аксессуары",
+      type: "category",
+      category: "accessories",
+    },
+    { id: "home", label: "Home", type: "category", category: "home" },
   ],
   secondaryMenu: [
-    { id: 1, label: "Подарочный сертификат" },
-    { id: 2, label: "Истории" },
-    { id: 3, label: "Приложение 12 STOREEZ" },
-    { id: 4, label: "Магазины" },
-    { id: 5, label: "Покупателям" },
+    { id: "stories", label: "Истории", href: "/stories" },
+    { id: "contacts", label: "Контакты", href: "/contacts" },
+    { id: "faq", label: "Покупателям", href: "/faq" },
   ],
 };
 
-router.get('/', (req, res) => {
-  res.json(menuData);
-});
+router.get(
+  "/",
+  asyncHandler(async (_req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT DISTINCT category
+        FROM products
+        WHERE is_visible = TRUE
+          AND category IS NOT NULL
+          AND BTRIM(category) <> ''
+        ORDER BY category
+      `);
+
+      if (result.rows.length > 0) {
+        const mainMenu = result.rows.map((row) => ({
+          id: row.category,
+          label: row.category,
+          type: "category",
+          category: row.category,
+        }));
+        return res.json({
+          mainMenu,
+          secondaryMenu: FALLBACK_MENU.secondaryMenu,
+        });
+      }
+    } catch {
+      // Fall through to static menu if DB is empty/unavailable for this query
+    }
+
+    res.json(FALLBACK_MENU);
+  })
+);
 
 export default router;

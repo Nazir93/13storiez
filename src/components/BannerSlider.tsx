@@ -9,9 +9,9 @@ import { Navigation, Pagination, Autoplay } from "swiper/modules";
 
 const BannerSlider = () => {
   const slides = [
-    { type: "video", src: "/home/banner/video_baner.mp4", title: "Festive Collection", subtitle: "Actual", link: "/festive-collection" },
-    { type: "image", src: "/home/banner/banner1.webp", title: "SALE", subtitle: "View all", link: "/sale" },
-    { type: "image", src: "/home/banner/banner2.webp", title: "Gift Shop", subtitle: "View all", link: "/gift-shop" },
+    { type: "video", src: "/home/banner/video_baner.mp4", title: "Festive Collection", subtitle: "Actual", link: "/catalog" },
+    { type: "image", src: "/home/banner/banner1.webp", title: "SALE", subtitle: "View all", link: "/catalog" },
+    { type: "image", src: "/home/banner/banner2.webp", title: "Gift Shop", subtitle: "View all", link: "/catalog" },
     
   ];
 

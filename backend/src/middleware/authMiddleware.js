@@ -1,17 +1,38 @@
-import jwt from 'jsonwebtoken';
+import jwt from "jsonwebtoken";
+import { AppError } from "../utils/errors.js";
+import { extractToken } from "../utils/authCookie.js";
 
-export const protectRoute = (req, res, next) => {
-    const token = req.header('Authorization')?.replace('Bearer ', '');
+export const protectRoute = (req, _res, next) => {
+  const token = extractToken(req);
 
-    if (!token) {
-        return res.status(401).json({ error: 'Токен не предоставлен!' });
-    }
+  if (!token) {
+    return next(
+      new AppError("Требуется авторизация", {
+        status: 401,
+        code: "UNAUTHORIZED",
+      })
+    );
+  }
 
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded;
-        next();
-    } catch (error) {
-        return res.status(401).json({ error: 'Неверный или истёкший токен!' });
-    }
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    return next(
+      new AppError("Ошибка конфигурации сервера", {
+        status: 500,
+        code: "CONFIG_ERROR",
+      })
+    );
+  }
+
+  try {
+    req.user = jwt.verify(token, secret);
+    next();
+  } catch {
+    return next(
+      new AppError("Неверный или истёкший токен", {
+        status: 401,
+        code: "INVALID_TOKEN",
+      })
+    );
+  }
 };

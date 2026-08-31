@@ -1,91 +1,162 @@
-import express from 'express';
-import pool from '../../config/db.js'; // Подключение к базе данных
+import express from "express";
+import pool from "../../config/db.js";
+import { protectRoute } from "../../middleware/authMiddleware.js";
+import { validate } from "../../middleware/validate.js";
+import {
+  productCreateSchema,
+  productUpdateSchema,
+  productListQuerySchema,
+} from "../../validators/productValidators.js";
+import { asyncHandler, AppError } from "../../utils/errors.js";
 
 const router = express.Router();
 
-// Middleware для обработки ошибок
-const handleErrors = (error, res, customMessage = 'Ошибка сервера') => {
-  console.error(customMessage, error);
-  res.status(500).json({ message: customMessage });
-};
+const PRODUCT_PUBLIC_COLUMNS = `
+  id,
+  title,
+  price,
+  old_price AS "oldPrice",
+  description,
+  colors,
+  sizes,
+  COALESCE(ARRAY_TO_JSON(images), '[]'::json) AS images,
+  COALESCE(ARRAY_TO_JSON(videos), '[]'::json) AS videos,
+  created_at AS "createdAt",
+  is_visible AS "isVisible",
+  sku,
+  model_parameters AS "modelParameters",
+  temperature_range AS "temperatureRange",
+  category
+`;
 
-// Получение всех продуктов
-router.get('/', async (req, res) => {
-  try {
-    const { category, size, color, price } = req.query;
+function orderByClause(sort) {
+  switch (sort) {
+    case "price-asc":
+      return "price ASC NULLS LAST, created_at DESC";
+    case "price-desc":
+      return "price DESC NULLS LAST, created_at DESC";
+    default:
+      return "created_at DESC";
+  }
+}
 
-    let query = 'SELECT * FROM products WHERE is_visible = TRUE';
+router.get(
+  "/",
+  validate(productListQuerySchema, "query"),
+  asyncHandler(async (req, res) => {
+    const {
+      category,
+      categoryId,
+      size,
+      color,
+      price,
+      q,
+      sort,
+      limit,
+      offset,
+    } = req.query;
+    const categoryFilter = category ?? categoryId;
+
+    const conditions = ["is_visible = TRUE"];
     const params = [];
 
-    if (category) {
-      query += ` AND category = $${params.length + 1}`;
-      params.push(category);
+    if (categoryFilter != null && categoryFilter !== "") {
+      params.push(String(categoryFilter));
+      conditions.push(`category = $${params.length}`);
     }
     if (size) {
-      query += ` AND $${params.length + 1} = ANY(sizes)`;
       params.push(size);
+      conditions.push(`$${params.length} = ANY(sizes)`);
     }
     if (color) {
-      query += ` AND $${params.length + 1} = ANY(colors)`;
       params.push(color);
+      conditions.push(`$${params.length} = ANY(colors)`);
     }
     if (price) {
-      const [minPrice, maxPrice] = price.split('-');
-      query += ` AND price BETWEEN $${params.length + 1} AND $${params.length + 2}`;
+      const [minPrice, maxPrice] = String(price).split("-");
       params.push(minPrice, maxPrice);
+      conditions.push(
+        `price BETWEEN $${params.length - 1} AND $${params.length}`
+      );
+    }
+    if (q) {
+      params.push(`%${q}%`);
+      conditions.push(
+        `(title ILIKE $${params.length} OR description ILIKE $${params.length} OR COALESCE(sku, '') ILIKE $${params.length})`
+      );
     }
 
-    const result = await pool.query(query, params);
-    res.json(result.rows);
-  } catch (error) {
-    handleErrors(error, res, 'Ошибка получения продуктов');
-  }
-});
+    const where = conditions.join(" AND ");
+    const orderBy = orderByClause(sort);
 
-// Получение продукта по ID
-router.get('/:id', async (req, res) => {
-  try {
+    const countResult = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM products WHERE ${where}`,
+      params
+    );
+    const total = countResult.rows[0]?.total ?? 0;
+
+    const listParams = [...params, limit, offset];
+    const result = await pool.query(
+      `
+      SELECT ${PRODUCT_PUBLIC_COLUMNS}
+      FROM products
+      WHERE ${where}
+      ORDER BY ${orderBy}
+      LIMIT $${listParams.length - 1} OFFSET $${listParams.length}
+      `,
+      listParams
+    );
+
+    res.json({
+      items: result.rows,
+      limit,
+      offset,
+      count: result.rows.length,
+      total,
+    });
+  })
+);
+
+router.get(
+  "/:id",
+  asyncHandler(async (req, res) => {
     const { id } = req.params;
+    if (!/^\d+$/.test(id)) {
+      throw new AppError("Некорректный ID продукта", {
+        status: 400,
+        code: "INVALID_ID",
+      });
+    }
 
     const result = await pool.query(
       `
-      SELECT 
-        id, 
-        title, 
-        price, 
-        old_price AS "oldPrice", 
-        description, 
-        colors, 
-        sizes, 
-        ARRAY_TO_JSON(images) AS images, 
-        ARRAY_TO_JSON(videos) AS videos, 
-        created_at AS "createdAt", 
-        is_visible AS "isVisible",
-        sku,
-        model_parameters AS "modelParameters",
-        temperature_range AS "temperatureRange"
-      FROM products 
-      WHERE id = $1
-    `,
+      SELECT ${PRODUCT_PUBLIC_COLUMNS}
+      FROM products
+      WHERE id = $1 AND is_visible = TRUE
+      `,
       [id]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Продукт не найден' });
+      throw new AppError("Продукт не найден", {
+        status: 404,
+        code: "PRODUCT_NOT_FOUND",
+      });
     }
 
     res.json(result.rows[0]);
-  } catch (error) {
-    handleErrors(error, res, 'Ошибка получения продукта');
-  }
-});
+  })
+);
 
-// Создание нового продукта
-router.post('/', async (req, res) => {
-  try {
+router.post(
+  "/",
+  protectRoute,
+  validate(productCreateSchema),
+  asyncHandler(async (req, res) => {
     const {
       title,
       price,
+      oldPrice,
       description,
       colors,
       sizes,
@@ -95,48 +166,54 @@ router.post('/', async (req, res) => {
       sku,
       modelParameters,
       temperatureRange,
+      category,
     } = req.body;
-
-    // Валидация
-    if (!title || !price || !description) {
-      return res.status(400).json({ message: 'Поля title, price и description обязательны' });
-    }
 
     const result = await pool.query(
       `
-      INSERT INTO products 
-      (title, price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range) 
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) 
-      RETURNING *
+      INSERT INTO products
+      (title, price, old_price, description, colors, sizes, images, videos, is_visible, sku, model_parameters, temperature_range, category)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      RETURNING ${PRODUCT_PUBLIC_COLUMNS}
       `,
       [
         title,
         price,
+        oldPrice ?? null,
         description,
-        colors || [],
-        sizes || [],
-        images || [],
-        videos || [],
-        isVisible || false,
-        sku,
-        modelParameters,
-        temperatureRange,
+        colors,
+        sizes,
+        images,
+        videos,
+        isVisible,
+        sku || null,
+        modelParameters || null,
+        temperatureRange || null,
+        category ? String(category) : null,
       ]
     );
 
     res.status(201).json(result.rows[0]);
-  } catch (error) {
-    handleErrors(error, res, 'Ошибка создания продукта');
-  }
-});
+  })
+);
 
-// Обновление продукта по ID
-router.put('/:id', async (req, res) => {
-  try {
+router.put(
+  "/:id",
+  protectRoute,
+  validate(productUpdateSchema),
+  asyncHandler(async (req, res) => {
     const { id } = req.params;
+    if (!/^\d+$/.test(id)) {
+      throw new AppError("Некорректный ID продукта", {
+        status: 400,
+        code: "INVALID_ID",
+      });
+    }
+
     const {
       title,
       price,
+      oldPrice,
       description,
       colors,
       sizes,
@@ -146,63 +223,74 @@ router.put('/:id', async (req, res) => {
       sku,
       modelParameters,
       temperatureRange,
+      category,
     } = req.body;
-
-    // Валидация
-    if (!title || !price || !description) {
-      return res.status(400).json({ message: 'Поля title, price и description обязательны' });
-    }
 
     const result = await pool.query(
       `
-      UPDATE products 
-      SET title = $1, price = $2, description = $3, colors = $4, sizes = $5, 
-          images = $6, videos = $7, is_visible = $8, sku = $9, 
-          model_parameters = $10, temperature_range = $11, updated_at = NOW() 
-      WHERE id = $12 
-      RETURNING *
+      UPDATE products
+      SET title = $1, price = $2, old_price = $3, description = $4, colors = $5, sizes = $6,
+          images = $7, videos = $8, is_visible = $9, sku = $10,
+          model_parameters = $11, temperature_range = $12,
+          category = COALESCE($13, category), updated_at = NOW()
+      WHERE id = $14
+      RETURNING ${PRODUCT_PUBLIC_COLUMNS}
       `,
       [
         title,
         price,
+        oldPrice ?? null,
         description,
-        colors || [],
-        sizes || [],
-        images || [],
-        videos || [],
-        isVisible || false,
-        sku,
-        modelParameters,
-        temperatureRange,
+        colors,
+        sizes,
+        images,
+        videos,
+        isVisible,
+        sku || null,
+        modelParameters || null,
+        temperatureRange || null,
+        category ? String(category) : null,
         id,
       ]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Продукт не найден' });
+      throw new AppError("Продукт не найден", {
+        status: 404,
+        code: "PRODUCT_NOT_FOUND",
+      });
     }
 
     res.json(result.rows[0]);
-  } catch (error) {
-    handleErrors(error, res, 'Ошибка обновления продукта');
-  }
-});
+  })
+);
 
-// Удаление продукта по ID
-router.delete('/:id', async (req, res) => {
-  try {
+router.delete(
+  "/:id",
+  protectRoute,
+  asyncHandler(async (req, res) => {
     const { id } = req.params;
-
-    const result = await pool.query('DELETE FROM products WHERE id = $1 RETURNING *', [id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Продукт не найден' });
+    if (!/^\d+$/.test(id)) {
+      throw new AppError("Некорректный ID продукта", {
+        status: 400,
+        code: "INVALID_ID",
+      });
     }
 
-    res.json({ message: 'Продукт успешно удалён', product: result.rows[0] });
-  } catch (error) {
-    handleErrors(error, res, 'Ошибка удаления продукта');
-  }
-});
+    const result = await pool.query(
+      "DELETE FROM products WHERE id = $1 RETURNING id, title",
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError("Продукт не найден", {
+        status: 404,
+        code: "PRODUCT_NOT_FOUND",
+      });
+    }
+
+    res.json({ message: "Продукт успешно удалён", product: result.rows[0] });
+  })
+);
 
 export default router;

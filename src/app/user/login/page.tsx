@@ -1,23 +1,17 @@
-'use client';
+"use client";
 
-import React from 'react';
-import LoginForm from './LoginForm';  // Импортируем компонент LoginForm
-import Headerr from '@/components/Headerr'; // Импортируем компонент Header
-import Footer from '@/components/Footer'; // Импортируем компонент Footer
+import React from "react";
+import LoginForm from "./LoginForm";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 
 const LoginPage = () => {
   return (
-    <div>
-      {/* Добавляем Header */}
-      <Headerr />
-
-      {/* Основной контент страницы */}
-      <main className="min-h-screen flex flex-col justify-center items-center bg-gray-100">
-        <h1 className="text-4xl font-bold mb-6">Вход</h1>
-        <LoginForm />  {/* Рендерим компонент формы входа */}
+    <div className="min-h-screen flex flex-col bg-gray-100">
+      <Header variant="solid" />
+      <main className="flex-1 flex flex-col justify-center items-center pt-16">
+        <LoginForm />
       </main>
-
-      {/* Добавляем Footer */}
       <Footer />
     </div>
   );

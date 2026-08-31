@@ -1,21 +1,23 @@
-'use client';
+"use client";
 
 import React from "react";
 import Image from "next/image";
 
-const Loader: React.FC = () => {
+const Loader: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   return (
-    <div className="flex justify-center items-center h-screen bg-white">
+    <div
+      className={`flex justify-center items-center bg-white ${
+        compact ? "py-16" : "h-screen"
+      }`}
+    >
       <div className="flex flex-col items-center">
-        {/* Логотип с анимацией */}
         <Image
-          src="/logo.png" // Укажите путь к вашему логотипу
+          src="/logo-dark.png"
           alt="Loading"
-          width={64} // Указываем ширину логотипа
-          height={64} // Указываем высоту логотипа
-          className="animate-spin" // Анимация вращения
+          width={48}
+          height={48}
+          className="animate-pulse"
         />
-        {/* Текст (опционально) */}
         <p className="mt-4 text-gray-600 text-sm">Загрузка...</p>
       </div>
     </div>

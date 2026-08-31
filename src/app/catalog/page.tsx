@@ -1,51 +1,41 @@
-'use client';
+"use client";
 
 import React, { useState } from "react";
-import Headerr from "@/components/Headerr";
+import Header from "@/components/Header";
 import Menu from "@/components/Menu";
 import Catalog from "@/components/Catalog";
 import Filters from "@/components/Filters";
+import Footer from "@/components/Footer";
 
 const CatalogPage = () => {
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null); // ID категории
-  const [filters, setFilters] = useState<Record<string, string>>({}); // Храним выбранные фильтры
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Record<string, string>>({});
 
-  const handleCategorySelect = (categoryId: number) => {
-    console.log("Выбранная категория:", categoryId);
-    setSelectedCategoryId(categoryId);
-    setFilters({}); // Сбрасываем фильтры при смене категории
-  };
-
-  const handleFilterChange = (updatedFilters: Record<string, string>) => {
-    console.log("Обновленные фильтры:", updatedFilters);
-    setFilters(updatedFilters); // Обновляем состояние фильтров
+  const handleCategorySelect = (category: string) => {
+    setSelectedCategory(category || null);
+    setFilters({});
   };
 
   return (
-    <div className="flex flex-col min-h-screen">
-      {/* Верхний хедер */}
-      <Headerr />
+    <div className="flex flex-col min-h-screen bg-white">
+      <Header variant="solid" />
 
-      {/* Основной контент */}
-      <div className="flex flex-row flex-grow">
-        {/* Меню категорий */}
-        <Menu onCategorySelect={handleCategorySelect} />
+      <div className="flex flex-row flex-grow pt-16">
+        <Menu
+          onCategorySelect={handleCategorySelect}
+          selectedCategory={selectedCategory}
+        />
 
-        {/* Основной контент: фильтры + каталог */}
-        <div className="flex-grow">
-          {/* Компонент фильтров */}
+        <div className="flex-grow min-w-0">
           <Filters
-            categoryId={selectedCategoryId ? selectedCategoryId.toString() : null} // Преобразуем в строку для Filters
-            onFilterChange={handleFilterChange}
+            categoryId={selectedCategory}
+            onFilterChange={setFilters}
           />
-
-          {/* Компонент каталога */}
-          <Catalog
-            selectedCategoryId={selectedCategoryId} // Передаем как число
-            filters={filters}
-          />
+          <Catalog selectedCategory={selectedCategory} filters={filters} />
         </div>
       </div>
+
+      <Footer />
     </div>
   );
 };
